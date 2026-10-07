@@ -1,0 +1,11 @@
+{# Pestañas para elegir qué calendario se ve (o todos); la elección se recuerda en la sesión #}
+<nav class="selector-calendarios" aria-label="Calendarios">
+  <a href="{{ request.path }}?cal=todos" class="{% if not activo %}activo{% endif %}">Todos</a>
+  {% for c in calendarios %}
+  <a href="{{ request.path }}?cal={{ c.id }}" class="{% if activo and activo.id == c.id %}activo{% endif %}"
+     title="{% if not c.propio %}De {{ c.usuario|nombre_usuario }}{% if not c.editable %} · solo ver{% endif %}{% endif %}">
+    <span class="grupo-punto" style="background:{{ c.color }}"></span>{{ c.nombre }}{% if not c.propio %} <span class="compartida-por">· {{ c.usuario|nombre_usuario }}</span>{% endif %}
+  </a>
+  {% endfor %}
+  <a href="{{ url_for('planner_calendars.index') }}" class="gestionar" title="Crear, compartir y organizar calendarios">⚙ Gestionar</a>
+</nav>

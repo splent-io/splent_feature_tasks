@@ -1,0 +1,121 @@
+{% extends "planner_base.html" %}
+{% block title %}{{ titulo }} · plannER{% endblock %}
+{% macro errores(campo) %}{% if campo.errors %}<ul class="errores">{% for e in campo.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}{% endmacro %}
+{% block content %}
+<div class="form-con-calendario">
+  {# Detalle de la tarea al estilo de Asana: barra con «Marcar como completada», título grande,
+     propiedades en filas (etiqueta a la izquierda, valor a la derecha) y descripción. #}
+  <form method="post" class="tarjeta tarea-detalle" id="tarea-detalle">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="detalle-barra">
+      {% if tarea %}
+      <label class="btn-completar"><input type="checkbox" name="completada" id="completada" {% if form.completada.data %}checked{% endif %}><span class="btn-completar-icono" aria-hidden="true">✓</span>
+        <span class="si-pendiente">Marcar como completada</span><span class="si-hecha">Completada</span></label>
+      {% else %}
+      <span class="detalle-tipo">{{ titulo }}</span>
+      {% endif %}
+      {% if tarea %}<a class="btn-peligro-link" href="{{ url_for('planner_tasks.tarea_borrar', tarea_id=tarea.id) }}"
+         data-confirmar="la tarea" data-nombre="{{ tarea.titulo }}" data-next="{{ volver }}">Eliminar</a>{% endif %}
+      <a class="detalle-cerrar" href="{{ volver }}" title="Cerrar sin guardar" aria-label="Cerrar sin guardar">×</a>
+    </div>
+
+    <input type="text" name="titulo" id="titulo" class="detalle-titulo" maxlength="200" required
+           value="{{ form.titulo.data or '' }}" placeholder="Escribe el nombre de la tarea"
+           aria-label="Título" {% if not tarea %}autofocus{% endif %}>
+    {{ errores(form.titulo) }}
+
+    <div class="propiedades">
+      <label class="propiedad-nombre" for="calendario">Calendario</label>
+      <div class="propiedad-valor">
+        <select name="calendario" id="calendario">
+          {% for valor, etiqueta in form.calendario.choices %}
+          <option value="{{ valor }}" {% if form.calendario.data == valor %}selected{% endif %}>{{ etiqueta }}</option>
+          {% endfor %}
+        </select>
+        {{ errores(form.calendario) }}
+      </div>
+
+      <label class="propiedad-nombre" for="fecha_limite">Fecha</label>
+      <div class="propiedad-valor">
+        <input type="datetime-local" name="fecha_limite" id="fecha_limite" value="{{ form.fecha_limite._value() }}">
+        {{ errores(form.fecha_limite) }}
+      </div>
+
+      <label class="propiedad-nombre" for="inicio">Horario</label>
+      <div class="propiedad-valor">
+        <div class="horario-campos">
+          <input type="datetime-local" name="inicio" id="inicio" value="{{ form.inicio._value() }}" aria-label="Empieza"><span aria-hidden="true">→</span><input type="datetime-local" name="fin" id="fin" value="{{ form.fin._value() }}" aria-label="Termina">
+        </div>
+        {{ errores(form.inicio) }}{{ errores(form.fin) }}
+      </div>
+
+      <span class="propiedad-nombre">Secciones</span>
+      <div class="propiedad-valor">
+        <div class="opciones-secciones" id="secciones">
+          {% for s in form.secciones_editables %}
+          <label class="chip-opcion" for="secciones_{{ loop.index0 }}"><input type="checkbox" name="secciones" value="{{ s.id }}" id="secciones_{{ loop.index0 }}" data-calendario="{{ s.calendario_id }}"{% if s.padre_id %} data-sub="1"{% endif %}{% if s.id in (form.secciones.data or []) %} checked{% endif %}><span class="grupo-punto" style="background:{{ s.color }}"></span>{{ s.nombre_completo }}</label>
+          {% endfor %}
+        </div>
+        <p class="ayuda sin-secciones" hidden>Este calendario aún no tiene secciones.</p>
+        <details class="nueva-seccion-detalle" {% if form.nueva_seccion.data or form.nueva_seccion.errors %}open{% endif %}>
+          <summary>+ Nueva sección</summary>
+          <div class="nueva-seccion">
+            <input type="color" name="nueva_seccion_color" value="{{ form.nueva_seccion_color.data or '#780000' }}" aria-label="Color de la nueva sección">
+            <input type="text" name="nueva_seccion" maxlength="30" value="{{ form.nueva_seccion.data or '' }}" placeholder="Nombre de la nueva sección">
+          </div>
+          <label class="nueva-seccion-padre">dentro de
+            <select name="nueva_seccion_padre" id="nueva_seccion_padre">
+              <option value="">Como sección principal</option>
+              {% for s in form.secciones_editables if not s.padre_id %}
+              <option value="{{ s.id }}" data-calendario="{{ s.calendario_id }}" {% if form.nueva_seccion_padre.data == s.id %}selected{% endif %}>{{ s.nombre }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </details>
+        {{ errores(form.secciones) }}{{ errores(form.nueva_seccion) }}{{ errores(form.nueva_seccion_color) }}{{ errores(form.nueva_seccion_padre) }}
+      </div>
+    </div>
+
+    <label class="propiedad-nombre detalle-desc-label" for="descripcion">Descripción</label>
+    <textarea name="descripcion" id="descripcion" class="detalle-descripcion" rows="5" data-autoalto
+              placeholder="¿De qué trata esta tarea?">{{ form.descripcion.data or '' }}</textarea>
+    {{ errores(form.descripcion) }}
+
+    <div class="acciones">
+      <button class="btn" type="submit">{% if tarea %}Guardar cambios{% else %}Crear tarea{% endif %}</button>
+      <a class="btn btn-sec" href="{{ volver }}">Cancelar</a>
+    </div>
+  </form>
+
+  {% set siguiente = request.args.get('next') %}
+  <aside class="tarjeta calendario-lateral">
+    <div class="cabecera">
+      <strong>{{ cal.nombre_mes }} {{ cal.anio }}</strong>
+      <div class="nav-mes">
+        <a class="btn btn-sec" href="?mes={{ cal.anterior.strftime('%Y-%m') }}{% if siguiente %}&next={{ siguiente|urlencode }}{% endif %}">‹</a>
+        <a class="btn btn-sec" href="?{% if siguiente %}next={{ siguiente|urlencode }}{% endif %}">Hoy</a>
+        <a class="btn btn-sec" href="?mes={{ cal.siguiente.strftime('%Y-%m') }}{% if siguiente %}&next={{ siguiente|urlencode }}{% endif %}">›</a>
+      </div>
+    </div>
+    <p class="ayuda">Haz clic en un día para rellenar la fecha.</p>
+    <div class="calendario calendario-mini">
+      {% for d in cal.dias %}<div class="cal-dia-nombre">{{ d }}</div>{% endfor %}
+      {% for semana in cal.filas %}{% for celda in semana %}
+        <div class="cal-celda {% if celda.otro_mes %}otro-mes{% endif %} {% if celda.hoy %}hoy{% endif %} {% if celda.seleccionada %}seleccionada{% endif %}"
+             data-fecha="{{ celda.fecha.strftime('%Y-%m-%d') }}">
+          <div class="cal-num"><span>{{ celda.fecha.day }}</span></div>
+          {% for e in celda.entradas %}
+            {% set t = e.tarea %}{% set s = t.chips|first %}
+            <span class="cal-tarea {% if t.completada %}hecha{% endif %}"
+                  style="{% if s %}background:{{ s.color }};color:{{ s.color_texto }};border-left-color:{{ s.color }}{% else %}border-left-color:#94a3b8{% endif %}"
+                  title="{{ t.titulo }}{% if t.horario %} · {{ t.horario }}{% endif %}{% if t.fecha_limite %} · fecha {{ t.fecha_limite|fecha_corta }}{% endif %}">{% if e.limite %}⚑ {% endif %}{{ t.titulo }}</span>
+          {% endfor %}
+        </div>
+      {% endfor %}{% endfor %}
+    </div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('planner_tasks.assets', subfolder='js', filename='tarea_form.js') }}" defer></script>
+{% endblock %}

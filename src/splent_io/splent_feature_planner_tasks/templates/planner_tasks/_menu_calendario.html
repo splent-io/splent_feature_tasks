@@ -1,0 +1,14 @@
+{# Menú «⋯» de un calendario en la lista de tareas (c = el calendario): renombrar o eliminar si
+   es propio. Otras features añaden opciones con el hook «planner.calendario.menu» (p. ej.
+   «Compartir…» o «Dejar de ver»). #}
+<details class="menu-seccion menu-calendario">
+  <summary title="Opciones del calendario" aria-label="Opciones de {{ c.nombre }}">⋯</summary>
+  <div class="menu">
+    {% for hook in get_template_hooks("planner.calendario.menu") %}{{ hook(c) | safe }}{% endfor %}
+    {% if c.propio %}
+    <a href="{{ url_for('planner_calendars.index') }}">Renombrar o cambiar color</a>
+    <a class="btn-peligro-link" href="{{ url_for('planner_calendars.borrar', calendario_id=c.id) }}" data-confirmar="el calendario"
+       data-nombre="{{ c.nombre }} con todas sus secciones y tareas" data-next="{{ url_for('planner_tasks.tareas') }}?cal=todos">Eliminar calendario</a>
+    {% endif %}
+  </div>
+</details>
