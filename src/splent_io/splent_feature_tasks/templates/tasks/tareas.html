@@ -1,0 +1,105 @@
+{% extends "calendars_base.html" %}
+{% block title %}Tareas{% endblock %}
+{% block content %}
+<div class="cabecera">
+  <div class="titulo-con-menu">
+    <h1>{% if activo %}<span class="grupo-punto punto-grande" style="background:{{ activo.color }}"></span>{{ activo.nombre }}{% if not activo.propio %} <span class="compartida-por">de {{ activo.usuario|nombre_usuario }}{% if not activo.editable %} · solo ver{% endif %}</span>{% endif %}{% else %}Mis tareas{% endif %}</h1>
+    {% if activo %}{% with c=activo %}{% include "tasks/_menu_calendario.html" %}{% endwith %}{% endif %}
+  </div>
+  <div class="cabecera-acciones">
+    <div class="selector-vista" role="group" aria-label="Agrupar tareas">
+      <a href="?vista=secciones&estado={{ estado }}&seccion={{ seccion_id }}&q={{ q|urlencode }}"
+         class="{% if vista == 'secciones' %}activo{% endif %}">Por calendario</a>
+      <a href="?vista=dias&estado={{ estado }}&seccion={{ seccion_id }}&q={{ q|urlencode }}"
+         class="{% if vista == 'dias' %}activo{% endif %}">Por día</a>
+    </div>
+    <a class="btn" href="{{ url_for('tasks.tarea_crear') }}?next={{ ruta_actual()|urlencode }}">+ Nueva tarea</a>
+  </div>
+</div>
+
+{% include "tasks/_selector_calendarios.html" %}
+{% if not calendarios %}
+<p class="vacio">No tienes ningún calendario. <a href="{{ url_for('calendars.index') }}">Crea uno</a> para empezar a añadir tareas.</p>
+{% endif %}
+
+<form method="get" class="filtros">
+  <input type="search" name="q" value="{{ q }}" placeholder="Buscar…">
+  <select name="estado" onchange="this.form.submit()">
+    <option value="pendientes" {% if estado == 'pendientes' %}selected{% endif %}>Pendientes</option>
+    <option value="completadas" {% if estado == 'completadas' %}selected{% endif %}>Completadas</option>
+    <option value="todas" {% if estado == 'todas' %}selected{% endif %}>Todas</option>
+  </select>
+  <select name="seccion" onchange="this.form.submit()">
+    <option value="">Todas las secciones</option>
+    {% for c in calendarios if not activo or c.id == activo.id %}
+    {% set suyas = secciones|selectattr('calendario_id', 'equalto', c.id)|list %}
+    {% if suyas %}
+    {% if not activo %}<optgroup label="{{ c.nombre }}">{% endif %}
+      {% for s in suyas %}
+      <option value="{{ s.id }}" {% if seccion_id == s.id|string %}selected{% endif %}>{% if s.padre_id %}&nbsp;&nbsp;↳ {% endif %}{{ s.nombre }}</option>
+      {% endfor %}
+    {% if not activo %}</optgroup>{% endif %}
+    {% endif %}
+    {% endfor %}
+  </select>
+  <button class="btn btn-sec" type="submit">Filtrar</button>
+  {% if filtrando %}<a class="quitar-filtros" href="?q=&seccion=">× Quitar filtros</a>{% endif %}
+  {# sin JavaScript no se puede plegar: calendars.js los muestra #}
+  <span class="plegar-todo" hidden>
+    <button type="button" class="btn-link" data-plegar-todo="1">Plegar todo</button> ·
+    <button type="button" class="btn-link" data-plegar-todo="0">Desplegar todo</button>
+  </span>
+</form>
+
+{% if vista == 'dias' %}
+  {% for grupo in grupos %}
+  <section class="grupo-seccion" id="{{ grupo.id }}">
+    <h2 class="grupo-cabecera grupo-titulo {% if grupo.hoy %}grupo-hoy{% endif %}">
+      <button type="button" class="plegar" data-plegar aria-expanded="true" title="Plegar o desplegar">▾</button>
+      {{ grupo.titulo }} <span class="contador">{{ grupo.total }}</span>
+    </h2>
+    <div class="grupo-cuerpo">
+      <ul class="lista-tareas">
+      {% for t in grupo.tareas %}{% include "tasks/_tarea_item.html" %}{% endfor %}
+      </ul>
+    </div>
+  </section>
+  {% else %}
+  {% if calendarios %}<p class="vacio">No hay tareas aquí. <a href="{{ url_for('tasks.tarea_crear') }}?next={{ ruta_actual()|urlencode }}">Crea la primera</a>.</p>{% endif %}
+  {% endfor %}
+{% else %}
+  {% for bloque in bloques %}
+  {# con «Todos», cada calendario es un bloque plegable como las secciones (calendars.js) #}
+  <div class="bloque-calendario{% if not activo %} grupo-seccion{% endif %}" id="cal-{{ bloque.calendario.id }}">
+    {% if not activo %}
+    <div class="calendario-titulo grupo-cabecera" role="heading" aria-level="2">
+      <button type="button" class="plegar" data-plegar data-calendario aria-expanded="true" title="Plegar o desplegar">▾</button>
+      <span class="calendario-etiqueta">Calendario</span>
+      <span class="grupo-punto" style="background:{{ bloque.calendario.color }}"></span>
+      <a href="?cal={{ bloque.calendario.id }}">{{ bloque.calendario.nombre }}</a>
+      {% if not bloque.calendario.propio %}<span class="compartida-por">de {{ bloque.calendario.usuario|nombre_usuario }}{% if not bloque.calendario.editable %} · solo ver{% endif %}</span>{% endif %}
+      {% with c=bloque.calendario %}{% include "tasks/_menu_calendario.html" %}{% endwith %}
+    </div>
+    {% endif %}
+    <div class="grupo-cuerpo">
+    <div class="ordenable" {% if bloque.calendario.editable and not filtrando %}data-ordenar="{{ url_for('tasks.secciones_ordenar') }}"{% endif %}>
+      {% for grupo in bloque.grupos %}{% include "tasks/_grupo_seccion.html" %}{% endfor %}
+    </div>
+    {% if bloque.calendario.editable and not filtrando %}
+    <form method="post" action="{{ url_for('tasks.seccion_crear') }}" class="nueva-seccion-lista">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="calendario" value="{{ bloque.calendario.id }}">
+      <input type="hidden" name="next" value="{{ ruta_actual() }}">
+      <input type="color" name="color" value="#780000" aria-label="Color de la nueva sección">
+      <input type="text" name="nombre" maxlength="30" required placeholder="+ Añadir sección"
+             aria-label="Nombre de la nueva sección en {{ bloque.calendario.nombre }}">
+      <button class="btn btn-sec" type="submit">Añadir</button>
+    </form>
+    {% endif %}
+    </div>
+  </div>
+  {% else %}
+  {% if calendarios %}<p class="vacio">No hay tareas que coincidan. <a href="?q=&seccion=">Quitar filtros</a>.</p>{% endif %}
+  {% endfor %}
+{% endif %}
+{% endblock %}

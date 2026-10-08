@@ -3,7 +3,7 @@ requires = ["setuptools>=80.3.1", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "splent_feature_planner_tasks"
+name = "splent_feature_tasks"
 version = "0.0.1"
 readme = "README.md"
 requires-python = ">=3.13"
@@ -30,30 +30,30 @@ cli_version = "1.25.1"
 # and provides.routes_manual (routes built from configuration at
 # registration time, which have no literal path to find in source).
 [tool.splent.contract]
-description = "planner_tasks feature"
+description = "tasks feature"
 archetype = "full"
 
 [tool.splent.contract.provides]
 routes     = ["/secciones/", "/secciones/<int:seccion_id>/actualizar/", "/secciones/<int:seccion_id>/borrar/", "/secciones/<int:seccion_id>/mover/", "/secciones/nueva/", "/secciones/ordenar/", "/tareas/", "/tareas/<int:tarea_id>/borrar/", "/tareas/<int:tarea_id>/editar/", "/tareas/<int:tarea_id>/toggle/", "/tareas/nueva/"]
-blueprints = ["planner_tasks_bp"]
+blueprints = ["tasks_bp"]
 models     = ["Seccion", "Tarea"]
 commands   = []
-hooks      = ["planner.calendario.acciones", "planner.calendario.contador", "planner.nav"]
+hooks      = ["calendars.calendario.acciones", "calendars.calendario.contador", "calendars.nav"]
 services   = ["SeccionService", "TareaService"]
 signals    = []
 translations = []
 docker     = []
 
 [tool.splent.contract.requires]
-features = ["auth", "planner_calendars"]
+features = ["auth", "calendars"]
 env_vars = []
 signals  = []
 
 [tool.splent.contract.extensible]
 services  = ["SeccionService", "TareaService"]
-templates = ["hooks/calendario_fila.html", "hooks/nav_tareas.html", "planner_tasks/tarea_form.html", "planner_tasks/tareas.html"]
+templates = ["hooks/calendario_fila.html", "hooks/nav_tareas.html", "tasks/tarea_form.html", "tasks/tareas.html"]
 models    = ["Seccion", "Tarea"]
-hooks     = ["planner.calendario.acciones", "planner.calendario.contador", "planner.calendario.menu", "planner.nav", "planner.tarea.meta", "planner.tarea.propiedades"]
+hooks     = ["calendars.calendario.acciones", "calendars.calendario.contador", "calendars.calendario.menu", "calendars.nav", "tasks.tarea.meta", "tasks.tarea.propiedades"]
 routes    = true
 
 # ── Configuration ─────────────────────────────────────────────────────────────

@@ -6,19 +6,19 @@
 # built package, so every production image came up without its theme, its
 # skin and its editor, while development looked fine because that path
 # installs the checkout in place and reads the files off disk.
-recursive-include src/splent_io/splent_feature_planner_tasks/assets *.css *.js *.map *.json
-recursive-include src/splent_io/splent_feature_planner_tasks/assets *.svg *.png *.jpg *.jpeg *.gif *.webp *.ico
-recursive-include src/splent_io/splent_feature_planner_tasks/assets *.woff *.woff2 *.ttf *.eot
+recursive-include src/splent_io/splent_feature_tasks/assets *.css *.js *.map *.json
+recursive-include src/splent_io/splent_feature_tasks/assets *.svg *.png *.jpg *.jpeg *.gif *.webp *.ico
+recursive-include src/splent_io/splent_feature_tasks/assets *.woff *.woff2 *.ttf *.eot
 
 # Build inputs, never shipped.
-prune src/splent_io/splent_feature_planner_tasks/assets/node_modules
+prune src/splent_io/splent_feature_tasks/assets/node_modules
 
 # Jinja templates (feature views + hook fragments)
-recursive-include src/splent_io/splent_feature_planner_tasks/templates *.html
+recursive-include src/splent_io/splent_feature_tasks/templates *.html
 
 # Translations. The .mo is what gettext reads at runtime; the .po travels
 # with it so the next translator has something to edit.
-recursive-include src/splent_io/splent_feature_planner_tasks/translations *.mo *.po *.pot
+recursive-include src/splent_io/splent_feature_tasks/translations *.mo *.po *.pot
 
 # Alembic migration config and scripts
-recursive-include src/splent_io/splent_feature_planner_tasks/migrations *.py *.ini *.mako
+recursive-include src/splent_io/splent_feature_tasks/migrations *.py *.ini *.mako

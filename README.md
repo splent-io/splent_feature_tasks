@@ -1,6 +1,6 @@
-# splent_feature_planner_tasks
+# splent_feature_tasks
 
-The `planner_tasks` feature of a [SPLENT](https://splent.io) product line.
+The `tasks` feature of a [SPLENT](https://splent.io) product line.
 
 A SPLENT feature is a Python package that a product composes with others:
 its models, routes, services, templates and hooks are registered when the
@@ -11,21 +11,21 @@ product starts. What this feature provides and requires is listed in the
 ## Use it in a product
 
 ```bash
-splent feature:add splent_feature_planner_tasks
+splent feature:add splent_feature_tasks
 ```
 
 ## Develop
 
 ```bash
-splent feature:test splent_feature_planner_tasks
-splent feature:contract splent_feature_planner_tasks
+splent feature:test splent_feature_tasks
+splent feature:contract splent_feature_tasks
 ```
 
 ## Release
 
 ```bash
-splent feature:release splent_feature_planner_tasks --dry-run --bump patch
-splent feature:release splent_feature_planner_tasks
+splent feature:release splent_feature_tasks --dry-run --bump patch
+splent feature:release splent_feature_tasks
 ```
 
 The first command rehearses the release and changes nothing. The second
