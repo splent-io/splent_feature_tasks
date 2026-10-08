@@ -49,6 +49,9 @@
         {{ errores(form.inicio) }}{{ errores(form.fin) }}
       </div>
 
+      {# filas que añaden otras features (p. ej. «Repetir»): etiqueta + valor, como las de arriba #}
+      {% for hook in get_template_hooks("planner.tarea.propiedades") %}{{ hook(form, tarea if tarea is defined else None) | safe }}{% endfor %}
+
       <span class="propiedad-nombre">Secciones</span>
       <div class="propiedad-valor">
         <div class="opciones-secciones" id="secciones">
@@ -106,8 +109,8 @@
           <div class="cal-num"><span>{{ celda.fecha.day }}</span></div>
           {% for e in celda.entradas %}
             {% set t = e.tarea %}{% set s = t.chips|first %}
-            <span class="cal-tarea {% if t.completada %}hecha{% endif %}"
-                  style="{% if s %}background:{{ s.color }};color:{{ s.color_texto }};border-left-color:{{ s.color }}{% else %}border-left-color:#94a3b8{% endif %}"
+            <span class="cal-tarea {% if t.completada %}hecha{% elif t.prevision %}prevista{% endif %}"
+                  style="--c:{{ s.color if s else t.calendario.color }};border-left-color:{{ t.calendario.color }}"
                   title="{{ t.titulo }}{% if t.horario %} · {{ t.horario }}{% endif %}{% if t.fecha_limite %} · fecha {{ t.fecha_limite|fecha_corta }}{% endif %}">{% if e.limite %}⚑ {% endif %}{{ t.titulo }}</span>
           {% endfor %}
         </div>

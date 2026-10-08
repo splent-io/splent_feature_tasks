@@ -123,7 +123,7 @@ def mes_calendario(servicio, user, anio, mes, seleccionada=None, calendario=None
     inicio, fin = semanas[0][0], semanas[-1][-1]
 
     tareas_mes = servicio.marcar(user, tareas_entre(servicio.consulta_visibles(user, calendario), inicio, fin))
-    por_dia = entradas_por_dia(tareas_mes, inicio, fin)
+    por_dia = entradas_por_dia(tareas_mes + servicio.previsiones(user, calendario, inicio, fin), inicio, fin)
 
     filas = [[{"fecha": d, "entradas": por_dia.get(d, []), "otro_mes": d.month != mes,
                "hoy": d == referencia, "seleccionada": d == seleccionada}

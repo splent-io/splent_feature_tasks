@@ -17,6 +17,6 @@ def calendario_ver(calendario):
     return render_template("hooks/calendario_fila.html", c=calendario)
 
 
-register_template_hook("planner.nav", nav_tareas, order=10)  # Tareas · Calendario · Notas · Calendarios
+register_template_hook("planner.nav", nav_tareas, order=10)  # Tareas · Calendario · Notas · Mis calendarios
 register_template_hook("planner.calendario.contador", calendario_contador, order=10)
 register_template_hook("planner.calendario.acciones", calendario_ver, order=10)

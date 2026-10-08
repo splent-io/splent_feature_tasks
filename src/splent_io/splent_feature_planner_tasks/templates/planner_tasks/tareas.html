@@ -43,7 +43,7 @@
     {% endfor %}
   </select>
   <button class="btn btn-sec" type="submit">Filtrar</button>
-  {% if filtrando %}<a class="btn-link" href="?q=&seccion=">Quitar filtros</a>{% endif %}
+  {% if filtrando %}<a class="quitar-filtros" href="?q=&seccion=">× Quitar filtros</a>{% endif %}
   {# sin JavaScript no se puede plegar: planner.js los muestra #}
   <span class="plegar-todo" hidden>
     <button type="button" class="btn-link" data-plegar-todo="1">Plegar todo</button> ·
@@ -74,6 +74,7 @@
     {% if not activo %}
     <div class="calendario-titulo grupo-cabecera" role="heading" aria-level="2">
       <button type="button" class="plegar" data-plegar data-calendario aria-expanded="true" title="Plegar o desplegar">▾</button>
+      <span class="calendario-etiqueta">Calendario</span>
       <span class="grupo-punto" style="background:{{ bloque.calendario.color }}"></span>
       <a href="?cal={{ bloque.calendario.id }}">{{ bloque.calendario.nombre }}</a>
       {% if not bloque.calendario.propio %}<span class="compartida-por">de {{ bloque.calendario.usuario|nombre_usuario }}{% if not bloque.calendario.editable %} · solo ver{% endif %}</span>{% endif %}

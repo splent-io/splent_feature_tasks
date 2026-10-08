@@ -137,8 +137,11 @@ class TareaService(BaseService):
             t.chips = [s for s in secciones if s.id not in con_sub]
         return tareas
 
-    def guardar(self, tarea, user, datos, secciones):
-        """Crea (tarea=None) o actualiza una tarea con los datos limpios del formulario."""
+    def guardar(self, tarea, user, datos, secciones, extra=None):
+        """Crea (tarea=None) o actualiza una tarea con los datos limpios del formulario. «extra»
+        son los campos del formulario que no son de la tarea: los que añaden otras features por
+        el hook planner.tarea.propiedades, para que las que refinan este servicio los lean."""
+        completada_antes = bool(tarea and tarea.completada)
         if tarea is None:
             tarea = Tarea(user_id=user.id)
             db.session.add(tarea)
@@ -147,11 +150,29 @@ class TareaService(BaseService):
                 setattr(tarea, campo, datos[campo])
         tarea.secciones = secciones
         db.session.commit()
+        self.guardar_extra(tarea, extra)
+        if tarea.completada and not completada_antes:
+            self.al_completar(tarea)
         return tarea
+
+    def guardar_extra(self, tarea, extra):
+        """Guarda los campos que otras features añaden al formulario (se llama con la tarea ya
+        guardada y antes de al_completar). Aquí no hay ninguno."""
 
     def alternar(self, tarea):
         tarea.completada = not tarea.completada
         db.session.commit()
+        if tarea.completada:
+            self.al_completar(tarea)
+
+    def al_completar(self, tarea):
+        """Se llama cuando una tarea pasa a completada (para que las features que refinan este
+        servicio reaccionen, p. ej. creando la siguiente repetición)."""
+
+    def previsiones(self, user, calendario, desde, hasta):
+        """Tareas que aún no existen pero se ven en el calendario entre dos días (p. ej. las
+        próximas repeticiones), con .prevision = True. Aquí ninguna: las añade quien refine."""
+        return []
 
     def borrar(self, tarea):
         db.session.delete(tarea)

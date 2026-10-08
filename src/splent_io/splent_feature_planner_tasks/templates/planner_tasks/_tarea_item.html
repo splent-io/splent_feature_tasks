@@ -24,6 +24,7 @@
           ⚑ {% if t.vencida %}Vencida · {% elif t.proxima %}Pronto · {% endif %}{{ t.fecha_limite|fecha_larga }}
         </span>
       {% endif %}
+      {% for hook in get_template_hooks("planner.tarea.meta") %}{{ hook(t) | safe }}{% endfor %}
       {% if mostrar_calendario %}<span class="chip chip-calendario" style="border-color:{{ t.calendario.color }}">{{ t.calendario.nombre }}</span>{% endif %}
       {% for s in t.chips %}{% if not ocultar or s.id != ocultar.id %}{% include "planner_tasks/_seccion_chip.html" %}{% endif %}{% endfor %}
     </div>

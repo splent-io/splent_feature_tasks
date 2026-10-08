@@ -53,7 +53,7 @@ signals  = []
 services  = ["SeccionService", "TareaService"]
 templates = ["hooks/calendario_fila.html", "hooks/nav_tareas.html", "planner_tasks/tarea_form.html", "planner_tasks/tareas.html"]
 models    = ["Seccion", "Tarea"]
-hooks     = ["planner.calendario.acciones", "planner.calendario.contador", "planner.calendario.menu", "planner.nav"]
+hooks     = ["planner.calendario.acciones", "planner.calendario.contador", "planner.calendario.menu", "planner.nav", "planner.tarea.meta", "planner.tarea.propiedades"]
 routes    = true
 
 # ── Configuration ─────────────────────────────────────────────────────────────

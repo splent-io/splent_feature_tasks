@@ -115,7 +115,7 @@ def _guardar(form, tarea=None):
                                              por_id.get(form.nueva_seccion_padre.data))
         if nueva and nueva not in seleccion:
             seleccion.append(nueva)
-    return tareas_srv.guardar(tarea, current_user, datos, seleccion)
+    return tareas_srv.guardar(tarea, current_user, datos, seleccion, extra=request.form)
 
 
 @planner_tasks_bp.route("/tareas/nueva/", methods=["GET", "POST"])
