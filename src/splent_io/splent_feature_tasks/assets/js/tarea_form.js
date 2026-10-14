@@ -63,3 +63,27 @@ document.addEventListener("DOMContentLoaded", function () {
   calendario.addEventListener("change", filtrar);
   filtrar();
 });
+
+// La × de «Nueva sección» la descarta: se cierra y se vacía, para que al guardar no se cree
+document.addEventListener("DOMContentLoaded", function () {
+  var detalle = document.querySelector(".nueva-seccion-detalle");
+  if (!detalle) return;
+  var nombre = detalle.querySelector("input[name=nueva_seccion]");
+  var color = detalle.querySelector("input[name=nueva_seccion_color]");
+  var padre = detalle.querySelector("select[name=nueva_seccion_padre]");
+
+  detalle.querySelector(".nueva-seccion-cancelar").addEventListener("click", function () {
+    detalle.open = false;
+  });
+  // al abrirla se escribe directamente el nombre
+  detalle.querySelector("summary").addEventListener("click", function () {
+    if (!detalle.open) requestAnimationFrame(function () { nombre.focus(); });
+  });
+  // cerrarla desde «+ Nueva sección» también la descarta
+  detalle.addEventListener("toggle", function () {
+    if (detalle.open) return;
+    nombre.value = "";
+    color.value = color.defaultValue;
+    padre.value = "";
+  });
+});

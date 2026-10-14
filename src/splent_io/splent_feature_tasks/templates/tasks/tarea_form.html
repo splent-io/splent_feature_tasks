@@ -1,5 +1,6 @@
 {% extends "calendars_base.html" %}
 {% block title %}{{ titulo }}{% endblock %}
+{% block contenedor_class %}contenedor-ancho{% endblock %}
 {% macro errores(campo) %}{% if campo.errors %}<ul class="errores">{% for e in campo.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}{% endmacro %}
 {% block content %}
 <div class="form-con-calendario">
@@ -14,7 +15,7 @@
       {% else %}
       <span class="detalle-tipo">{{ titulo }}</span>
       {% endif %}
-      {% if tarea %}<a class="btn-peligro-link" href="{{ url_for('tasks.tarea_borrar', tarea_id=tarea.id) }}"
+      {% if tarea %}<a class="btn-peligro-link btn-eliminar" href="{{ url_for('tasks.tarea_borrar', tarea_id=tarea.id) }}"
          data-confirmar="la tarea" data-nombre="{{ tarea.titulo }}" data-next="{{ volver }}">Eliminar</a>{% endif %}
       <a class="detalle-cerrar" href="{{ volver }}" title="Cerrar sin guardar" aria-label="Cerrar sin guardar">×</a>
     </div>
@@ -65,6 +66,7 @@
           <div class="nueva-seccion">
             <input type="color" name="nueva_seccion_color" value="{{ form.nueva_seccion_color.data or '#780000' }}" aria-label="Color de la nueva sección">
             <input type="text" name="nueva_seccion" maxlength="30" value="{{ form.nueva_seccion.data or '' }}" placeholder="Nombre de la nueva sección">
+            <button type="button" class="btn-link detalle-cerrar nueva-seccion-cancelar" title="No crear la sección" aria-label="No crear la sección">×</button>
           </div>
           <label class="nueva-seccion-padre">dentro de
             <select name="nueva_seccion_padre" id="nueva_seccion_padre">
