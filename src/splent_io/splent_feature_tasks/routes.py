@@ -135,7 +135,7 @@ def tarea_crear():
             form.fecha_limite.data = datetime.strptime(request.args.get("fecha", ""), "%Y-%m-%d").replace(hour=23, minute=59)
         except ValueError:
             pass
-        # Desde «Añadir tarea…» de la lista: ?seccion=3 o ?calendario=2 (en «Sin sección»)
+        # Desde el + de la lista: ?seccion=3 o ?calendario=2 (sin sección)
         if request.args.get("calendario", "").isdigit() and int(request.args["calendario"]) in {c.id for c in editables}:
             form.calendario.data = int(request.args["calendario"])
         seccion = next((s for s in form.secciones_editables if str(s.id) == request.args.get("seccion")), None)
@@ -185,6 +185,17 @@ def tarea_borrar(tarea_id):
 def tarea_toggle(tarea_id):
     tareas_srv.alternar(tareas_srv.editable_or_404(current_user, tarea_id))
     return redirect(url_siguiente(INICIO))
+
+
+@tasks_bp.route("/tareas/mover/", methods=["POST"])
+@login_required
+def tareas_mover():
+    """Tras arrastrar una tarea (calendars.js): de qué sección sale, a cuál va y el nuevo orden."""
+    f = request.form
+    if not f.get("tarea", "").isdigit():
+        return "", 404
+    tareas_srv.mover(current_user, int(f["tarea"]), f.get("origen", ""), f.get("destino", ""), f.getlist("orden"))
+    return "", 204
 
 
 # ---------- Secciones (se gestionan desde la propia lista de tareas) ----------

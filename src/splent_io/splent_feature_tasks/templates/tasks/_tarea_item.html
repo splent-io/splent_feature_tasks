@@ -1,5 +1,9 @@
-{# Una tarea de la lista. «ocultar»: sección cuyo chip no hace falta (la del grupo en que está) #}
-<li class="tarea {% if t.completada %}hecha{% elif t.vencida %}vencida{% elif t.proxima %}proxima{% endif %}">
+{# Una tarea de la lista. «ocultar»: sección cuyo chip no hace falta (la del grupo en que está);
+   «arrastrable»: lleva asa (⠿) para arrastrarla #}
+{# la línea de la izquierda, del color de la sección en la que se ve (o la primera suya), o del calendario si no tiene #}
+{% set linea = ocultar.color if ocultar else ((t.chips|first).color if t.chips else t.calendario.color) %}
+<li class="tarea {% if t.completada %}hecha{% elif t.vencida %}vencida{% elif t.proxima %}proxima{% endif %}" style="--linea:{{ linea }}"{% if arrastrable and t.editable %} data-id="{{ t.id }}"{% endif %}>
+  {% if arrastrable and t.editable %}<span class="asa" title="Arrastra para ordenar o cambiar de sección" aria-hidden="true">⠿</span>{% endif %}
   {% if t.editable %}
   <form method="post" action="{{ url_for('tasks.tarea_toggle', tarea_id=t.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

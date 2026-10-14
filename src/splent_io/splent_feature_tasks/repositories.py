@@ -34,8 +34,9 @@ class TareaRepository(BaseRepository):
         super().__init__(Tarea)
 
     def consulta(self, calendario_ids):
-        """Tareas de esos calendarios: pendientes primero; dentro, las de fecha más cercana
-        primero y las sin fecha al final; a igualdad, las más nuevas primero."""
+        """Tareas de esos calendarios: pendientes primero; dentro, en el orden en que se han
+        colocado arrastrando y, a igualdad, las de fecha más cercana primero y las sin fecha al
+        final; a igualdad, las más nuevas primero."""
         return Tarea.query.filter(Tarea.calendario_id.in_(calendario_ids or [-1])).order_by(
-            Tarea.completada, Tarea.fecha_limite.is_(None), Tarea.fecha_limite, Tarea.creada.desc()
+            Tarea.completada, Tarea.orden, Tarea.fecha_limite.is_(None), Tarea.fecha_limite, Tarea.creada.desc()
         )

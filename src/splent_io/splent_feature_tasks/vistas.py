@@ -13,7 +13,8 @@ from splent_io.splent_feature_tasks.models import Tarea
 
 def agrupar_por_seccion(tareas, secciones, seccion_id, mostrar_vacias=False):
     """Un grupo por sección principal (en su orden), con sus subsecciones como subgrupos (una
-    tarea con varias secciones aparece en cada una) y «Sin sección» al final. Con mostrar_vacias
+    tarea con varias secciones aparece en cada una). Las tareas sin sección van primero, en un grupo
+    sin sección (seccion=None) que se pinta sin cabecera, arriba del calendario. Con mostrar_vacias
     salen también las secciones sin tareas (para poder añadirles tareas, como en Asana). Si se
     filtra por una sección, solo sale esa (y si es una subsección, dentro de su sección principal)."""
     por_seccion = defaultdict(list)
@@ -27,6 +28,8 @@ def agrupar_por_seccion(tareas, secciones, seccion_id, mostrar_vacias=False):
     filtro = int(seccion_id) if str(seccion_id).isdigit() else None
 
     grupos = []
+    if sin_seccion:
+        grupos.append({"seccion": None, "tareas": sin_seccion, "subgrupos": [], "total": len(sin_seccion)})
     for s in secciones:
         if s.padre_id:
             continue
@@ -42,9 +45,6 @@ def agrupar_por_seccion(tareas, secciones, seccion_id, mostrar_vacias=False):
         if directas or any(g["tareas"] for g in subgrupos) or (mostrar_vacias and filtro is None):
             total = len({t.id for t in directas} | {t.id for g in subgrupos for t in g["tareas"]})
             grupos.append({"seccion": s, "tareas": directas, "subgrupos": subgrupos, "total": total})
-    if sin_seccion or (mostrar_vacias and filtro is None):
-        grupos.append({"seccion": None, "titulo": "Sin sección", "tareas": sin_seccion,
-                       "subgrupos": [], "total": len(sin_seccion)})
     return grupos
 
 

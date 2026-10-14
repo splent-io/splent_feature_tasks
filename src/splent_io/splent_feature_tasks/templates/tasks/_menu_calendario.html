@@ -1,9 +1,14 @@
-{# Menú «⋯» de un calendario en la lista de tareas (c = el calendario): renombrar o eliminar si
-   es propio. Otras features añaden opciones con el hook «calendars.calendario.menu» (p. ej.
+{# Menú «⋯» de un calendario en la lista de tareas (c = el calendario): nueva sección y nueva tarea si se
+   puede editar, y renombrar o eliminar si es propio. Otras features añaden opciones con el hook «calendars.calendario.menu» (p. ej.
    «Compartir…» o «Dejar de ver»). #}
 <details class="menu-seccion menu-calendario">
   <summary title="Opciones del calendario" aria-label="Opciones de {{ c.nombre }}">⋯</summary>
   <div class="menu">
+    {% if c.editable %}
+    {% with cal_id=c.id, padre=None, destino=c.nombre %}{% include "tasks/_nueva_seccion.html" %}{% endwith %}
+    <a href="{{ url_for('tasks.tarea_crear') }}?calendario={{ c.id }}&next={{ ruta_actual()|urlencode }}%23cal-{{ c.id }}"
+       aria-label="Añadir tarea en {{ c.nombre }}">Nueva tarea</a>
+    {% endif %}
     {% for hook in get_template_hooks("calendars.calendario.menu") %}{{ hook(c) | safe }}{% endfor %}
     {% if c.propio %}
     <a href="{{ url_for('calendars.index') }}">Renombrar o cambiar color</a>

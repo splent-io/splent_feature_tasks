@@ -76,6 +76,8 @@ class Tarea(db.Model):
     inicio = db.Column(db.DateTime, nullable=True)
     fin = db.Column(db.DateTime, nullable=True)
     completada = db.Column(db.Boolean, nullable=False, default=False)
+    # Posición manual en la lista (se cambia arrastrando); 0 = sin colocar, va arriba
+    orden = db.Column(db.Integer, nullable=False, default=0, server_default="0")
     creada = db.Column(db.DateTime, nullable=False, default=ahora)
 
     calendario = db.relationship(

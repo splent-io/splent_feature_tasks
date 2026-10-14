@@ -124,6 +124,35 @@ class TareaService(BaseService):
             abort(404)
         return tarea
 
+    def mover(self, user, tarea_id, origen, destino, ids):
+        """Tras arrastrar una tarea en la lista: si cambia de lista, pasa de la sección «origen» a
+        «destino» (ids o "" para las tareas sin sección, arriba del calendario), y la lista de
+        destino queda en el orden «ids»."""
+        tarea = self.editable_or_404(user, tarea_id)
+        suyas = {str(s.id): s for s in tarea.calendario.secciones}
+
+        def seccion(valor):
+            if not valor:
+                return None
+            if valor not in suyas:  # solo se mueve entre secciones de su calendario
+                abort(404)
+            return suyas[valor]
+
+        o, d = seccion(origen), seccion(destino)
+        if o is not d:
+            if d is None:
+                tarea.secciones = []
+            else:
+                if o in tarea.secciones:
+                    tarea.secciones.remove(o)
+                # sale de una subsección hacia fuera de su sección: deja también la sección principal
+                if o is not None and o.padre in tarea.secciones and o.padre_id not in (d.id, d.padre_id):
+                    tarea.secciones.remove(o.padre)
+                if d not in tarea.secciones:
+                    tarea.secciones.append(d)
+        reordenar(Tarea.query.filter(Tarea.calendario_id == tarea.calendario_id,
+                                     Tarea.id.in_([int(i) for i in ids if str(i).isdigit()] or [-1])).all(), ids)
+
     def marcar(self, user, tareas):
         """Añade a cada tarea t.editable (False si su calendario es de otra persona y solo se
         puede ver) y t.chips: sus secciones sin las principales que ya van en una subsección

@@ -31,7 +31,10 @@ def test_lista_estilo_asana(cliente):
     r = cliente.get("/tareas/?cal=todos&vista=secciones")
     html = r.data.decode()
     assert r.status_code == 200 and "Examen" in html and "Secreta" not in html
-    assert "+ Añadir sección" in html and html.count("Añadir tarea…") == 3  # Uni, Vacía y Sin sección
+    # «Nueva tarea» en el ⋯ de Personal, Uni y Vacía; en el de Personal se crean secciones. No hay «Sin sección»
+    assert "menu-anadir" not in html and html.count('aria-label="Añadir tarea en') == 3
+    assert "Sin sección" not in html
+    assert 'aria-label="Nueva sección en Personal"' in html and "Añadir tarea…" not in html
     assert "Mis tareas" in html and 'data-plegar data-calendario' in html
 
 
@@ -120,3 +123,37 @@ def test_vista_por_dias(cliente):
     html = cliente.get("/tareas/?vista=dias").data.decode()
     assert html.index("Hoy") < html.index("Empieza hoy") < html.index("Tarde") < html.index("Sin fecha")
     assert "Por día" in cliente.get("/tareas/").data.decode()  # la vista se recuerda
+
+
+def test_arrastrar_tareas(cliente):
+    from splent_io.splent_feature_tasks.tests.conftest import crear
+    with cliente.application.app_context():
+        personal = cal("Personal")
+        uni, casa = seccion(personal, "Uni"), seccion(personal, "Casa", orden=2)
+        teoria = seccion(personal, "Teoría", padre=uni)
+        a, b = tarea(personal, "A", [uni]), tarea(personal, "B", [uni])
+        tema = tarea(personal, "Tema", [uni, teoria])
+        otro = crear(Calendario(user_id=personal.user_id, nombre="Trabajo"))
+        ajena = seccion(otro, "Ajena")
+        ids = {n: x.id for n, x in [("uni", uni), ("casa", casa), ("teoria", teoria), ("a", a), ("b", b), ("tema", tema), ("ajena", ajena)]}
+    entrar(cliente)
+    html = cliente.get("/tareas/?cal=todos").data.decode()
+    assert f'data-id="{ids["a"]}"' in html and 'data-seccion=""' in html
+
+    def mover(t, origen, destino, orden):
+        return cliente.post("/tareas/mover/", data={"tarea": ids[t], "origen": origen, "destino": destino,
+                                                    "orden": [ids[o] for o in orden]})
+    # dentro de su sección: B pasa delante de A
+    assert mover("b", ids["uni"], ids["uni"], ["b", "a"]).status_code == 204
+    # A pasa de Uni a Casa
+    mover("a", ids["uni"], ids["casa"], ["a"])
+    # Tema sale de la subsección Teoría hacia Casa: deja también Uni
+    mover("tema", ids["teoria"], ids["casa"], ["tema", "a"])
+    # B sale de las secciones (arriba del calendario)
+    mover("b", ids["uni"], "", ["b"])
+    with cliente.application.app_context():
+        t = {n: Tarea.query.get(ids[n]) for n in ("a", "b", "tema")}
+        assert [s.nombre for s in t["a"].secciones] == ["Casa"] and t["b"].secciones == []
+        assert t["tema"].orden < t["a"].orden and [s.nombre for s in t["tema"].secciones] == ["Casa"]
+    # no se puede pasar a una sección de otro calendario
+    assert mover("a", ids["casa"], ids["ajena"], ["a"]).status_code == 404

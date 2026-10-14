@@ -1,0 +1,14 @@
+{# Formulario «Nueva sección» (o «Nueva subsección» si hay padre) de los menús «⋯». Recibe cal_id, padre (la sección, o None) y destino (el nombre, para el lector de pantalla). #}
+<form method="post" action="{{ url_for('tasks.seccion_crear') }}" class="menu-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="calendario" value="{{ cal_id }}">
+  <input type="hidden" name="next" value="{{ ruta_actual() }}">
+  {# sin elegir color: la subsección toma el de su sección y la sección el de por defecto; se cambia luego en la cabecera #}
+  {% if padre %}
+  <input type="hidden" name="padre" value="{{ padre.id }}">
+  <input type="hidden" name="color" value="{{ padre.color }}">
+  {% endif %}
+  <input type="text" name="nombre" maxlength="30" required placeholder="{% if padre %}Nueva subsección{% else %}Nueva sección{% endif %}"
+         aria-label="{% if padre %}Nueva subsección{% else %}Nueva sección{% endif %} en {{ destino }}">
+  <button class="btn btn-sec" type="submit">Añadir</button>
+</form>

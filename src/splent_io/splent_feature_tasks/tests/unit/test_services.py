@@ -28,13 +28,13 @@ def test_agrupar_por_seccion_con_subsecciones():
     general, tema, ambas, suelta = T(1, uni), T(2, teoria), T(3, uni, teoria), T(4)
     grupos = agrupar_por_seccion([general, tema, ambas, suelta], [uni, teoria, casa], "")
     assert [(g["seccion"] and g["seccion"].nombre, [t.id for t in g["tareas"]]) for g in grupos] == [
-        ("Uni", [1]), (None, [4])]
+        (None, [4]), ("Uni", [1])]
     # la que está en la sección y en su subsección solo sale en la subsección
-    assert [t.id for t in grupos[0]["subgrupos"][0]["tareas"]] == [2, 3]
-    assert grupos[0]["total"] == 3
+    assert [t.id for t in grupos[1]["subgrupos"][0]["tareas"]] == [2, 3]
+    assert grupos[1]["total"] == 3
     # sin filtros salen también las vacías (para poder añadirles tareas)
     vacias = agrupar_por_seccion([], [uni, casa], "", mostrar_vacias=True)
-    assert [g["seccion"] and g["seccion"].nombre for g in vacias] == ["Uni", "Casa", None]
+    assert [g["seccion"] and g["seccion"].nombre for g in vacias] == ["Uni", "Casa"]
 
 
 def test_horario_y_entradas_del_calendario():

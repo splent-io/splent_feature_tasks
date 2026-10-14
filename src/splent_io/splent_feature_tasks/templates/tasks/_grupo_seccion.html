@@ -1,14 +1,12 @@
-{# Una sección de la lista de tareas (o «Sin sección»), al estilo de Asana: se pliega, se
-   renombra y se le cambia el color en la propia cabecera, se arrastra para ordenarla y lleva
-   «Añadir tarea…» al final (abre la pantalla de nueva tarea con la sección puesta). Se incluye
+{# Una sección de la lista de tareas, al estilo de Asana: se pliega, se
+   renombra y se le cambia el color en la propia cabecera, con ⋯ se le crea una subsección o una tarea, y se arrastra para ordenarla. Se incluye
    a sí misma para las subsecciones (sub=True). #}
 {% with s=grupo.seccion, editable=bloque.calendario.editable %}
 <section class="grupo-seccion{% if sub %} subgrupo{% endif %}"
-         id="{% if s %}s{{ s.id }}{% else %}sin-{{ bloque.calendario.id }}{% endif %}"
-         {% if s %}data-id="{{ s.id }}"{% endif %}>
+         id="s{{ s.id }}" data-id="{{ s.id }}">
   <div class="grupo-cabecera">
     <button type="button" class="plegar" data-plegar aria-expanded="true" title="Plegar o desplegar">▾</button>
-    {% if s and editable %}
+    {% if editable %}
       {% if not filtrando %}<span class="asa" title="Arrastra para reordenar" aria-hidden="true">⠿</span>{% endif %}
       <form method="post" action="{{ url_for('tasks.seccion_actualizar', seccion_id=s.id) }}" class="fila-seccion">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -21,24 +19,16 @@
                onblur="if(this.value.trim() && this.value !== this.defaultValue) this.form.requestSubmit()">
       </form>
     {% else %}
-      <span class="grupo-punto" {% if s %}style="background:{{ s.color }}"{% endif %}></span>
-      <span class="grupo-nombre">{% if s %}{{ s.nombre }}{% else %}Sin sección{% endif %}</span>
+      <span class="grupo-punto" style="background:{{ s.color }}"></span>
+      <span class="grupo-nombre">{{ s.nombre }}</span>
     {% endif %}
     <span class="contador">{{ grupo.total }}</span>
-    {% if s and editable %}
+    {% if editable %}
     <details class="menu-seccion">
       <summary title="Más opciones" aria-label="Opciones de {{ s.nombre }}">⋯</summary>
       <div class="menu">
         {% if not s.padre_id %}
-        <form method="post" action="{{ url_for('tasks.seccion_crear') }}" class="menu-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <input type="hidden" name="calendario" value="{{ s.calendario_id }}">
-          <input type="hidden" name="padre" value="{{ s.id }}">
-          <input type="hidden" name="color" value="{{ s.color }}">
-          <input type="hidden" name="next" value="{{ ruta_actual() }}">
-          <input type="text" name="nombre" maxlength="30" required placeholder="Nueva subsección" aria-label="Nueva subsección en {{ s.nombre }}">
-          <button class="btn btn-sec" type="submit">Añadir</button>
-        </form>
+        {% with cal_id=s.calendario_id, padre=s, destino=s.nombre %}{% include "tasks/_nueva_seccion.html" %}{% endwith %}
         {% endif %}
         <form method="post" action="{{ url_for('tasks.seccion_mover', seccion_id=s.id) }}" class="menu-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -46,6 +36,8 @@
           <button class="btn-link" type="submit" name="direccion" value="arriba">↑ Subir</button>
           <button class="btn-link" type="submit" name="direccion" value="abajo">↓ Bajar</button>
         </form>
+        <a href="{{ url_for('tasks.tarea_crear') }}?seccion={{ s.id }}&next={{ ruta_actual()|urlencode }}%23s{{ s.id }}"
+           aria-label="Añadir tarea en {{ s.nombre }}">Nueva tarea</a>
         <a href="?seccion={{ s.id }}&estado=todas">Ver solo esta sección</a>
         <a class="btn-peligro-link" href="{{ url_for('tasks.seccion_borrar', seccion_id=s.id) }}" data-next="{{ ruta_actual() }}"
            data-confirmar="la {% if s.padre_id %}sub{% endif %}sección"
@@ -55,19 +47,13 @@
     {% endif %}
   </div>
   <div class="grupo-cuerpo">
-    <ul class="lista-tareas">
+    <ul class="lista-tareas"{% if arrastrable %} data-tareas="{{ url_for('tasks.tareas_mover') }}" data-seccion="{{ s.id }}" data-calendario="{{ bloque.calendario.id }}"{% endif %}>
     {% for t in grupo.tareas %}{% with ocultar=s %}{% include "tasks/_tarea_item.html" %}{% endwith %}{% endfor %}
     </ul>
     {% if grupo.subgrupos %}
     <div class="ordenable" {% if editable and not filtrando %}data-ordenar="{{ url_for('tasks.secciones_ordenar') }}"{% endif %}>
       {% for grupo in grupo.subgrupos %}{% with sub=True %}{% include "tasks/_grupo_seccion.html" %}{% endwith %}{% endfor %}
     </div>
-    {% endif %}
-    {% if editable %}
-    <a class="tarea-rapida" href="{{ url_for('tasks.tarea_crear') }}?{% if s %}seccion={{ s.id }}{% else %}calendario={{ bloque.calendario.id }}{% endif %}&next={{ ruta_actual()|urlencode }}%23{% if s %}s{{ s.id }}{% else %}sin-{{ bloque.calendario.id }}{% endif %}"
-       aria-label="Añadir tarea en {% if s %}{{ s.nombre }}{% else %}Sin sección{% endif %}">
-      <span class="check check-falso" aria-hidden="true"></span>Añadir tarea…
-    </a>
     {% endif %}
   </div>
 </section>

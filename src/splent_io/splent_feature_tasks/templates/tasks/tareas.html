@@ -82,20 +82,17 @@
     </div>
     {% endif %}
     <div class="grupo-cuerpo">
+    {# las tareas se arrastran (calendars.js) para ordenarlas o pasarlas a otra sección #}
+    {% set arrastrable = bloque.calendario.editable and not filtrando %}
+    {# las tareas sin sección, arriba del todo y sin cabecera (la lista va aunque esté vacía,
+       para poder soltar ahí las que se sacan de una sección) #}
+    {% set sueltas = bloque.grupos|selectattr("seccion", "none")|first %}
+    <ul class="lista-tareas tareas-sueltas"{% if arrastrable %} data-tareas="{{ url_for('tasks.tareas_mover') }}" data-seccion="" data-calendario="{{ bloque.calendario.id }}"{% endif %}>
+    {% for t in (sueltas.tareas if sueltas else []) %}{% include "tasks/_tarea_item.html" %}{% endfor %}
+    </ul>
     <div class="ordenable" {% if bloque.calendario.editable and not filtrando %}data-ordenar="{{ url_for('tasks.secciones_ordenar') }}"{% endif %}>
-      {% for grupo in bloque.grupos %}{% include "tasks/_grupo_seccion.html" %}{% endfor %}
+      {% for grupo in bloque.grupos if grupo.seccion %}{% include "tasks/_grupo_seccion.html" %}{% endfor %}
     </div>
-    {% if bloque.calendario.editable and not filtrando %}
-    <form method="post" action="{{ url_for('tasks.seccion_crear') }}" class="nueva-seccion-lista">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input type="hidden" name="calendario" value="{{ bloque.calendario.id }}">
-      <input type="hidden" name="next" value="{{ ruta_actual() }}">
-      <input type="color" name="color" value="#780000" aria-label="Color de la nueva sección">
-      <input type="text" name="nombre" maxlength="30" required placeholder="+ Añadir sección"
-             aria-label="Nombre de la nueva sección en {{ bloque.calendario.nombre }}">
-      <button class="btn btn-sec" type="submit">Añadir</button>
-    </form>
-    {% endif %}
     </div>
   </div>
   {% else %}
