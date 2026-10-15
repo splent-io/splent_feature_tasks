@@ -8,6 +8,7 @@ from splent_framework.services.service_locator import get_service_class
 
 from splent_io.splent_feature_tasks.models import COLOR_POR_DEFECTO, Seccion, Tarea
 from splent_io.splent_feature_tasks.repositories import SeccionRepository, TareaRepository
+from splent_io.splent_feature_tasks.signals import tarea_creada
 
 
 def calendarios():
@@ -171,7 +172,8 @@ class TareaService(BaseService):
         son los campos del formulario que no son de la tarea: los que añaden otras features por
         el hook tasks.tarea.propiedades, para que las que refinan este servicio los lean."""
         completada_antes = bool(tarea and tarea.completada)
-        if tarea is None:
+        nueva = tarea is None
+        if nueva:
             tarea = Tarea(user_id=user.id)
             db.session.add(tarea)
         for campo in ("titulo", "descripcion", "calendario_id", "fecha_limite", "inicio", "fin", "completada"):
@@ -180,6 +182,8 @@ class TareaService(BaseService):
         tarea.secciones = secciones
         db.session.commit()
         self.guardar_extra(tarea, extra)
+        if nueva:
+            tarea_creada.send(current_app._get_current_object(), tarea=tarea, autor=user)
         if tarea.completada and not completada_antes:
             self.al_completar(tarea)
         return tarea

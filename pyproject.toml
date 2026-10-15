@@ -36,13 +36,13 @@ description = "tasks feature"
 archetype = "full"
 
 [tool.splent.contract.provides]
-routes     = ["/secciones/", "/secciones/<int:seccion_id>/actualizar/", "/secciones/<int:seccion_id>/borrar/", "/secciones/<int:seccion_id>/mover/", "/secciones/nueva/", "/secciones/ordenar/", "/tareas/", "/tareas/<int:tarea_id>/borrar/", "/tareas/<int:tarea_id>/editar/", "/tareas/<int:tarea_id>/toggle/", "/tareas/nueva/"]
+routes     = ["/secciones/", "/secciones/<int:seccion_id>/actualizar/", "/secciones/<int:seccion_id>/borrar/", "/secciones/<int:seccion_id>/mover/", "/secciones/nueva/", "/secciones/ordenar/", "/tareas/", "/tareas/<int:tarea_id>/borrar/", "/tareas/<int:tarea_id>/editar/", "/tareas/<int:tarea_id>/toggle/", "/tareas/mover/", "/tareas/nueva/"]
 blueprints = ["tasks_bp"]
 models     = ["Seccion", "Tarea"]
 commands   = []
 hooks      = ["calendars.calendario.acciones", "calendars.calendario.contador", "calendars.nav"]
 services   = ["SeccionService", "TareaService"]
-signals    = []
+signals    = ["tarea-creada"]
 translations = []
 docker     = []
 
