@@ -1,13 +1,12 @@
-"""Fechas en español y «ahora» en la hora de Madrid.
+"""Fechas en español y «ahora» en la hora del sitio (TIMEZONE).
 
 Las fechas se guardan sin zona horaria, en hora local (es lo que envía un
 <input type="datetime-local">).
 """
 
 from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
 
-ZONA = ZoneInfo("Europe/Madrid")
+from splent_framework.site import local_now
 
 DIAS_ABREV = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
@@ -20,8 +19,8 @@ ANIO_MIN, ANIO_MAX = 1900, 2200
 
 
 def ahora():
-    """Fecha y hora actuales en Madrid, sin zona (como las guardadas)."""
-    return datetime.now(ZONA).replace(tzinfo=None)
+    """Fecha y hora actuales en la hora del sitio, sin zona (como las guardadas)."""
+    return local_now(naive=True)
 
 
 def hoy():
