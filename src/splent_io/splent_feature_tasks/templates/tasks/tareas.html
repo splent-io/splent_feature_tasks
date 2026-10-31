@@ -24,12 +24,12 @@
 
 <form method="get" class="filtros">
   <input type="search" name="q" value="{{ q }}" placeholder="Buscar…">
-  <select name="estado" onchange="this.form.submit()">
+  <select name="estado" data-submit-on-change>
     <option value="pendientes" {% if estado == 'pendientes' %}selected{% endif %}>Pendientes</option>
     <option value="completadas" {% if estado == 'completadas' %}selected{% endif %}>Completadas</option>
     <option value="todas" {% if estado == 'todas' %}selected{% endif %}>Todas</option>
   </select>
-  <select name="seccion" onchange="this.form.submit()">
+  <select name="seccion" data-submit-on-change>
     <option value="">Todas las secciones</option>
     {% for c in calendarios if not activo or c.id == activo.id %}
     {% set suyas = secciones|selectattr('calendario_id', 'equalto', c.id)|list %}

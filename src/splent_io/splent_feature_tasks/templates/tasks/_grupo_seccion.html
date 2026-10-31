@@ -12,11 +12,10 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="next" value="{{ ruta_actual() }}">
         <input type="color" name="color" value="{{ s.color }}" class="seccion-color"
-               onchange="this.form.requestSubmit()" title="Color" aria-label="Color de {{ s.nombre }}">
+               data-submit-on-change title="Color" aria-label="Color de {{ s.nombre }}">
         <input type="text" name="nombre" value="{{ s.nombre }}" class="seccion-nombre" maxlength="30"
                aria-label="Nombre de {{ s.nombre }}" size="{{ s.nombre|length + 2 }}"
-               onkeydown="if(event.key==='Enter'){event.preventDefault(); this.blur();}"
-               onblur="if(this.value.trim() && this.value !== this.defaultValue) this.form.requestSubmit()">
+               data-submit-on-blur>
       </form>
     {% else %}
       <span class="grupo-punto" style="background:{{ s.color }}"></span>
