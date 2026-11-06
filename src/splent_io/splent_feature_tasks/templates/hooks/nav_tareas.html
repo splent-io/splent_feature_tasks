@@ -1,1 +1,1 @@
-<a href="{{ url_for('tasks.tareas') }}" class="{% if request.endpoint and request.endpoint.startswith('tasks.') %}activo{% endif %}">Tareas</a>
+<a href="{{ url_for('tasks.tareas') }}" class="{% if request.endpoint and request.endpoint.startswith('tasks.') and not request.values.get('next', '').startswith('/calendario') %}activo{% endif %}">Tareas</a>

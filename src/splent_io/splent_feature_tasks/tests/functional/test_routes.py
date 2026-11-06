@@ -1,12 +1,13 @@
 """Lista de tareas, pantalla de tarea y secciones por HTTP."""
 
-from datetime import timedelta
+import re
+from datetime import datetime, timedelta
 
 from splent_framework.helpers.test_helpers_auth import login
 from splent_io.splent_feature_calendars.models import Calendario
 from splent_io.splent_feature_tasks.fechas import ahora
 from splent_io.splent_feature_tasks.models import Seccion, Tarea
-from splent_io.splent_feature_tasks.tests.conftest import seccion, tarea
+from splent_io.splent_feature_tasks.tests.conftest import crear, seccion, tarea
 
 
 def entrar(cliente, email="ana@example.com"):
@@ -157,3 +158,127 @@ def test_arrastrar_tareas(cliente):
         assert t["tema"].orden < t["a"].orden and [s.nombre for s in t["tema"].secciones] == ["Casa"]
     # no se puede pasar a una sección de otro calendario
     assert mover("a", ids["casa"], ids["ajena"], ["a"]).status_code == 404
+
+
+def _tres_calendarios(cliente):
+    """Ana con Personal, Casa y Trabajo, una tarea en cada uno. Devuelve sus ids."""
+    with cliente.application.app_context():
+        ana = cal("Personal").usuario
+        for nombre in ("Casa", "Trabajo"):
+            crear(Calendario(user_id=ana.id, nombre=nombre))
+        for nombre in ("Personal", "Casa", "Trabajo"):
+            tarea(cal(nombre), f"Tarea de {nombre}")
+        tarea(cal("De Luis"), "Tarea de Luis")
+        return {n: cal(n).id for n in ("Personal", "Casa", "Trabajo", "De Luis")}
+
+
+def test_elegir_varios_calendarios(cliente):
+    ids = _tres_calendarios(cliente)
+    entrar(cliente)
+    html = cliente.get(f"/tareas/?cal={ids['Casa']},{ids['Trabajo']}&vista=secciones").data.decode()
+    assert "Tarea de Casa" in html and "Tarea de Trabajo" in html
+    assert "Tarea de Personal" not in html
+    assert "<h1>Mis tareas</h1>" in html  # cada uno con su cabecera
+    assert f'id="cal-{ids["Casa"]}"' in html and f'id="cal-{ids["Personal"]}"' not in html
+    # cada pestaña marca o desmarca la suya, sin tocar las demás
+    assert f'?cal={ids["Trabajo"]}" class="activo"' in html  # quitar Casa
+    assert f'?cal={ids["Casa"]}" class="activo"' in html  # quitar Trabajo
+    assert f'?cal={ids["Casa"]},{ids["Trabajo"]},{ids["Personal"]}"' in html  # añadir Personal
+    # se recuerda en la sesión
+    assert "Tarea de Personal" not in cliente.get("/tareas/").data.decode()
+
+
+def test_quitar_el_ultimo_o_elegirlos_todos_es_ver_todos(cliente):
+    ids = _tres_calendarios(cliente)
+    entrar(cliente)
+    html = cliente.get(f"/tareas/?cal={ids['Casa']}&vista=secciones").data.decode()
+    assert '?cal=todos" class=""' in html  # «Todos» no está marcada
+    assert '?cal=todos" class="activo" aria-current="true"\n     title="Quitar de la selección' in html  # desmarcar Casa
+    assert "Tarea de Personal" not in html
+    todos = ",".join(str(ids[n]) for n in ("Personal", "Casa", "Trabajo"))
+    html = cliente.get(f"/tareas/?cal={todos}&vista=secciones").data.decode()
+    assert '?cal=todos" class="activo" aria-current="true"' in html
+    assert "Tarea de Personal" in html and "Tarea de Casa" in html and "Tarea de Trabajo" in html
+
+
+def test_elegir_calendarios_ajenos_no_los_muestra(cliente):
+    ids = _tres_calendarios(cliente)
+    entrar(cliente)
+    html = cliente.get(f"/tareas/?cal={ids['De Luis']},{ids['Casa']},x,,9999&vista=secciones").data.decode()
+    assert "Tarea de Casa" in html and "Tarea de Luis" not in html
+    html = cliente.get(f"/tareas/?cal={ids['De Luis']}&vista=secciones").data.decode()
+    assert "Tarea de Luis" not in html  # como si no hubiera elegido ninguno
+    assert "Tarea de Personal" in html
+
+
+def test_elegidos_en_la_vista_por_dia_y_los_filtros(cliente):
+    ids = _tres_calendarios(cliente)
+    entrar(cliente)
+    html = cliente.get(f"/tareas/?cal={ids['Casa']},{ids['Trabajo']}&vista=dias&q=tarea").data.decode()
+    assert "Tarea de Casa" in html and "Tarea de Trabajo" in html and "Tarea de Personal" not in html
+    assert "data-aqui" not in html  # «Ordenar calendarios» lleva antes a verlos todos
+
+
+def _ruta(html):
+    """Los textos de la ruta de migas de una página, en orden."""
+    nav = html[html.index('<nav class="migas"'):]
+    nav = nav[:nav.index("</nav>")]
+    return " ".join(re.sub(r"<[^>]+>", " ", nav).split()).replace(" ,", ",")
+
+
+def test_ruta_de_una_tarea_desde_la_lista(cliente):
+    with cliente.application.app_context():
+        c = cal("Personal")
+        uni = seccion(c, "Uni")
+        teoria = seccion(c, "Teoría", padre=uni)
+        ocio = seccion(c, "Ocio", orden=2)
+        suelta = tarea(c, "Suelta").id
+        directa = tarea(c, "Directa", [uni]).id
+        en_sub = tarea(c, "En sub", [uni, teoria]).id
+        varias = tarea(c, "Varias", [teoria, ocio]).id
+        cid, uid = c.id, uni.id
+    entrar(cliente)
+    assert _ruta(cliente.get(f"/tareas/{suelta}/editar/").data.decode()) == "Tareas › Personal › Suelta"
+    html = cliente.get(f"/tareas/{directa}/editar/").data.decode()
+    assert _ruta(html) == "Tareas › Personal › Uni › Directa"
+    assert f'href="/tareas/?cal={cid}&amp;vista=secciones"' in html
+    assert f'href="/tareas/?cal={cid}&amp;vista=secciones&amp;estado=todas&amp;seccion={uid}"' in html
+    assert _ruta(cliente.get(f"/tareas/{en_sub}/editar/").data.decode()) == "Tareas › Personal › Uni › Teoría › En sub"
+    assert _ruta(cliente.get(f"/tareas/{varias}/editar/").data.decode()) == "Tareas › Personal › Uni › Teoría, Ocio › Varias"
+    assert _ruta(cliente.get("/tareas/nueva/").data.decode()) == "Tareas › Nueva tarea"
+
+
+def test_ruta_vuelve_adonde_se_estaba_y_solo_dentro_del_sitio(cliente):
+    with cliente.application.app_context():
+        t = tarea(cal("Personal"), "Examen").id
+    entrar(cliente)
+    assert '<a href="/tareas/?cal=todos">Tareas</a>' in cliente.get(f"/tareas/{t}/editar/?next=/tareas/%3Fcal%3Dtodos").data.decode()
+    assert '<a href="/tareas/">Tareas</a>' in cliente.get(f"/tareas/{t}/editar/?next=https://malo.example/").data.decode()
+
+
+def test_ruta_de_una_tarea_desde_el_calendario(cliente):
+    with cliente.application.app_context():
+        c = cal("Personal")
+        uni = seccion(c, "Uni")
+        teoria = seccion(c, "Teoría", padre=uni)
+        ocio = seccion(c, "Ocio", orden=2)
+        momento = datetime(2026, 10, 22, 23, 59)
+        suelta = tarea(c, "Suelta", fecha_limite=momento, inicio=datetime(2026, 10, 23, 9, 30)).id
+        varias = tarea(c, "Varias", [teoria, ocio], fecha_limite=momento).id
+        sin_fecha = tarea(c, "Sin fecha").id
+        cid = c.id
+    entrar(cliente)
+    siguiente = "next=/calendario/2026/10/"
+    # el día es el que se ha pulsado: esta tarea sale en dos
+    html = cliente.get(f"/tareas/{suelta}/editar/?{siguiente}&dia=2026-10-22").data.decode()
+    assert _ruta(html) == "Calendario › Jueves 22 de octubre › Personal › Suelta"
+    assert '<a href="/calendario/2026/10/">Jueves 22 de octubre</a>' in html
+    assert f'href="/calendario/?cal={cid}"' in html
+    assert "Viernes 23 de octubre" in _ruta(cliente.get(f"/tareas/{suelta}/editar/?{siguiente}&dia=2026-10-23").data.decode())
+    # sin indicarlo, o con un día que no vale, el suyo
+    assert "Viernes 23 de octubre" in _ruta(cliente.get(f"/tareas/{suelta}/editar/?{siguiente}&dia=x").data.decode())
+    assert _ruta(cliente.get(f"/tareas/{varias}/editar/?{siguiente}&dia=2026-10-22").data.decode()) == \
+        "Calendario › Jueves 22 de octubre › Personal (Uni › Teoría, Ocio) › Varias"
+    assert _ruta(cliente.get(f"/tareas/{sin_fecha}/editar/?{siguiente}").data.decode()) == "Calendario › Personal › Sin fecha"
+    assert _ruta(cliente.get(f"/tareas/nueva/?{siguiente}&fecha=2026-10-22").data.decode()) == \
+        "Calendario › Jueves 22 de octubre › Nueva tarea"

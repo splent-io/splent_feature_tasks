@@ -6,7 +6,7 @@
     <h1>{% if activo %}<span class="grupo-punto punto-grande" style="background:{{ activo.color }}"></span>{{ activo.nombre }}{% if not activo.propio %} <span class="compartida-por">de {{ activo.usuario|nombre_usuario }}{% if not activo.editable %} · solo ver{% endif %}</span>{% endif %}{% else %}Mis tareas{% endif %}</h1>
     {% if activo %}{% with c=activo %}{% include "tasks/_menu_calendario.html" %}{% endwith %}{% endif %}
   </div>
-  <div class="cabecera-acciones">
+  <div class="cabecera-acciones" data-refrescar="acciones">
     <div class="selector-vista" role="group" aria-label="Agrupar tareas">
       <a href="?vista=secciones&estado={{ estado }}&seccion={{ seccion_id }}&q={{ q|urlencode }}"
          class="{% if vista == 'secciones' %}activo{% endif %}">Por calendario</a>
@@ -23,7 +23,8 @@
 {% endif %}
 
 <form method="get" class="filtros">
-  <input type="search" name="q" value="{{ q }}" placeholder="Buscar…">
+  {# busca al dejar de escribir y cambia los data-refrescar sin recargar la página (calendars.js) #}
+  <input type="search" name="q" value="{{ q }}" placeholder="Buscar…" autocomplete="off">
   <select name="estado" data-submit-on-change>
     <option value="pendientes" {% if estado == 'pendientes' %}selected{% endif %}>Pendientes</option>
     <option value="completadas" {% if estado == 'completadas' %}selected{% endif %}>Completadas</option>
@@ -31,7 +32,7 @@
   </select>
   <select name="seccion" data-submit-on-change>
     <option value="">Todas las secciones</option>
-    {% for c in calendarios if not activo or c.id == activo.id %}
+    {% for c in (elegidos or calendarios) %}
     {% set suyas = secciones|selectattr('calendario_id', 'equalto', c.id)|list %}
     {% if suyas %}
     {% if not activo %}<optgroup label="{{ c.nombre }}">{% endif %}
@@ -42,15 +43,19 @@
     {% endif %}
     {% endfor %}
   </select>
-  <button class="btn btn-sec" type="submit">Filtrar</button>
-  {% if filtrando %}<a class="quitar-filtros" href="?q=&seccion=">× Quitar filtros</a>{% endif %}
-  {# sin JavaScript no se puede plegar: calendars.js los muestra #}
+  <span data-refrescar="quitar">{% if filtrando %}<a class="quitar-filtros" href="?q=&seccion=">× Quitar filtros</a>{% endif %}</span>
+  {# sin JavaScript no se puede plegar ni ordenar: calendars.js los muestra #}
   <span class="plegar-todo" hidden>
+    {# abre el modo de ordenar calendarios; desde otra vista o con filtros, antes lleva a la lista con todos #}
+    {% if calendarios|length > 1 %}
+    <a class="btn-link" href="?cal=todos&vista=secciones&estado={{ estado }}&q=&seccion=&ordenar=1" data-abrir-orden{% if vista != 'dias' and not elegidos and not filtrando %} data-aqui{% endif %}>Ordenar calendarios</a> ·
+    {% endif %}
     <button type="button" class="btn-link" data-plegar-todo="1">Plegar todo</button> ·
     <button type="button" class="btn-link" data-plegar-todo="0">Desplegar todo</button>
   </span>
 </form>
 
+<div data-refrescar="resultados">
 {% if vista == 'dias' %}
   {% for grupo in grupos %}
   <section class="grupo-seccion" id="{{ grupo.id }}">
@@ -68,12 +73,22 @@
   {% if calendarios %}<p class="vacio">No hay tareas aquí. <a href="{{ url_for('tasks.tarea_crear') }}?next={{ ruta_actual()|urlencode }}">Crea la primera</a>.</p>{% endif %}
   {% endfor %}
 {% else %}
+  {# la barra y las tarjetas del modo de ordenar calendarios (calendars.js) #}
+  <div class="barra-ordenar">
+    <span>Arrastra los calendarios para ordenarlos</span>
+    <span class="barra-ordenar-estado" role="status"></span>
+    <button type="button" class="btn" data-orden-hecho>Hecho</button>
+    <button type="button" class="btn btn-sec" data-orden-cancelar>Cancelar</button>
+  </div>
+  <div class="lista-bloques" data-ordenar-calendarios="{{ url_for('calendars.ordenar') }}">
   {% for bloque in bloques %}
   {# con «Todos», cada calendario es un bloque plegable como las secciones (calendars.js) #}
-  <div class="bloque-calendario{% if not activo %} grupo-seccion{% endif %}" id="cal-{{ bloque.calendario.id }}">
+  <div class="bloque-calendario{% if not activo %} grupo-seccion{% endif %}" id="cal-{{ bloque.calendario.id }}" data-id="{{ bloque.calendario.id }}">
     {% if not activo %}
     <div class="calendario-titulo grupo-cabecera" role="heading" aria-level="2">
       <button type="button" class="plegar" data-plegar data-calendario aria-expanded="true" title="Plegar o desplegar">▾</button>
+      {# solo se ve en el modo de ordenar calendarios #}
+      <span class="asa asa-calendario" aria-hidden="true">⠿</span>
       <span class="calendario-etiqueta">Calendario</span>
       <span class="grupo-punto" style="background:{{ bloque.calendario.color }}"></span>
       <a href="?cal={{ bloque.calendario.id }}">{{ bloque.calendario.nombre }}</a>
@@ -98,5 +113,7 @@
   {% else %}
   {% if calendarios %}<p class="vacio">No hay tareas que coincidan. <a href="?q=&seccion=">Quitar filtros</a>.</p>{% endif %}
   {% endfor %}
+  </div>
 {% endif %}
+</div>
 {% endblock %}

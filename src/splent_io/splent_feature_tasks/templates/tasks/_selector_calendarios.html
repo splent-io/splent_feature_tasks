@@ -1,9 +1,13 @@
-{# Pestañas para elegir qué calendario se ve (o todos); la elección se recuerda en la sesión #}
+{# Pestañas para elegir qué calendarios se ven: cada una se marca o se desmarca; sin ninguna marcada
+   se ven todos. La elección se recuerda en la sesión #}
+{% set ids_elegidos = elegidos|map(attribute="id")|list %}
 <nav class="selector-calendarios" aria-label="Calendarios">
-  <a href="{{ request.path }}?cal=todos" class="{% if not activo %}activo{% endif %}">Todos</a>
+  <a href="{{ request.path }}?cal=todos" class="{% if not elegidos %}activo{% endif %}"{% if not elegidos %} aria-current="true"{% endif %}>Todos</a>
   {% for c in calendarios %}
-  <a href="{{ request.path }}?cal={{ c.id }}" class="{% if activo and activo.id == c.id %}activo{% endif %}"
-     title="{% if not c.propio %}De {{ c.usuario|nombre_usuario }}{% if not c.editable %} · solo ver{% endif %}{% endif %}">
+  {% set marcado = c.id in ids_elegidos %}
+  {% set siguiente = ids_elegidos|reject("equalto", c.id)|list if marcado else ids_elegidos + [c.id] %}
+  <a href="{{ request.path }}?cal={{ siguiente|join(",") or "todos" }}" class="{% if marcado %}activo{% endif %}"{% if marcado %} aria-current="true"{% endif %}
+     title="{{ "Quitar de la selección" if marcado else "Añadir a la selección" }}{% if not c.propio %} · De {{ c.usuario|nombre_usuario }}{% if not c.editable %} · solo ver{% endif %}{% endif %}">
     <span class="grupo-punto" style="background:{{ c.color }}"></span>{{ c.nombre }}{% if not c.propio %} <span class="compartida-por">· {{ c.usuario|nombre_usuario }}</span>{% endif %}
   </a>
   {% endfor %}

@@ -1,5 +1,7 @@
 {% extends "calendars_base.html" %}
 {% block title %}{{ titulo }}{% endblock %}
+{# se llega desde la lista o desde el calendario, y la ruta lo cuenta (vistas.migas_tarea) #}
+{% block breadcrumb %}{% from "calendars/_migas.html" import migas %}{{ migas(tramos) }}{% endblock %}
 {% block contenedor_class %}contenedor-ancho{% endblock %}
 {% macro errores(campo) %}{% if campo.errors %}<ul class="errores">{% for e in campo.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}{% endmacro %}
 {% block content %}
@@ -38,14 +40,14 @@
 
       <label class="propiedad-nombre" for="fecha_limite">Fecha</label>
       <div class="propiedad-valor">
-        <input type="datetime-local" name="fecha_limite" id="fecha_limite" value="{{ form.fecha_limite._value() }}">
+        <input type="datetime-local" name="fecha_limite" id="fecha_limite" value="{{ form.fecha_limite._value() }}" data-selector data-hora="23:59">
         {{ errores(form.fecha_limite) }}
       </div>
 
       <label class="propiedad-nombre" for="inicio">Horario</label>
       <div class="propiedad-valor">
         <div class="horario-campos">
-          <input type="datetime-local" name="inicio" id="inicio" value="{{ form.inicio._value() }}" aria-label="Empieza"><span aria-hidden="true">→</span><input type="datetime-local" name="fin" id="fin" value="{{ form.fin._value() }}" aria-label="Termina">
+          <input type="datetime-local" name="inicio" id="inicio" value="{{ form.inicio._value() }}" aria-label="Empieza" data-selector data-hora="09:00"><span aria-hidden="true">→</span><input type="datetime-local" name="fin" id="fin" value="{{ form.fin._value() }}" aria-label="Termina" data-selector data-hora="10:00">
         </div>
         {{ errores(form.inicio) }}{{ errores(form.fin) }}
       </div>
@@ -123,4 +125,5 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('tasks.assets', subfolder='js', filename='tarea_form.js') }}" defer></script>
+<script src="{{ url_for('tasks.assets', subfolder='js', filename='selector_fecha.js') }}" defer></script>
 {% endblock %}

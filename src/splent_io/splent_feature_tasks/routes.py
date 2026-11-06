@@ -4,18 +4,19 @@ from flask import flash, redirect, render_template, request, session, url_for
 from flask_login import current_user
 from splent_framework.services.service_locator import service_proxy
 from splent_io.splent_feature_auth.decorators import login_required
-from splent_io.splent_feature_calendars.utils import calendario_activo, url_siguiente
+from splent_io.splent_feature_calendars.utils import calendario_activo, calendarios_elegidos, url_siguiente
 
 from splent_io.splent_feature_tasks import tasks_bp
 from splent_io.splent_feature_tasks.fechas import ANIO_MAX, ANIO_MIN, hoy
 from splent_io.splent_feature_tasks.forms import TareaForm
 from splent_io.splent_feature_tasks.models import Tarea
-from splent_io.splent_feature_tasks.vistas import agrupar_por_dia, agrupar_por_seccion, mes_calendario
+from splent_io.splent_feature_tasks.vistas import agrupar_por_dia, agrupar_por_seccion, mes_calendario, migas_tarea
 
 # Por el localizador de servicios, para que otras features puedan refinarlos
 calendarios = service_proxy("CalendarioService")
 tareas_srv = service_proxy("TareaService")
 secciones_srv = service_proxy("SeccionService")
+buscador_srv = service_proxy("BuscadorTareasService")
 
 INICIO = "tasks.tareas"
 
@@ -25,8 +26,9 @@ INICIO = "tasks.tareas"
 @tasks_bp.route("/tareas/", methods=["GET"])
 @login_required
 def tareas():
-    activo, cals = calendario_activo(calendarios, current_user)
-    consulta = tareas_srv.consulta_visibles(current_user, activo) if (activo or cals) else None
+    elegidos, cals = calendarios_elegidos(calendarios, current_user)
+    activo = elegidos[0] if len(elegidos) == 1 else None
+    consulta = tareas_srv.consulta_visibles(current_user, elegidos) if cals else None
 
     estado = request.args.get("estado", "pendientes")
     seccion_id = request.args.get("seccion", "")
@@ -38,7 +40,7 @@ def tareas():
         elif estado == "completadas":
             consulta = consulta.filter(Tarea.completada.is_(True))
         if q:
-            consulta = consulta.filter(Tarea.titulo.ilike(f"%{q}%") | Tarea.descripcion.ilike(f"%{q}%"))
+            consulta = buscador_srv.filtrar(consulta, q, current_user, elegidos)
         lista = consulta.all()
         if seccion_id.isdigit():  # la sección o cualquiera de sus subsecciones
             sid = int(seccion_id)
@@ -52,7 +54,7 @@ def tareas():
     else:
         vista = session.get("vista_tareas", "secciones")
 
-    secciones = secciones_srv.visibles(current_user, activo) if cals else []
+    secciones = secciones_srv.visibles(current_user, elegidos) if cals else []
     # Buscando o filtrando por sección solo salen los grupos con resultados
     filtrando = bool(q or seccion_id.isdigit())
 
@@ -60,8 +62,8 @@ def tareas():
     if vista == "dias":
         grupos = agrupar_por_dia(lista)
     else:
-        # Un bloque por calendario (o solo el elegido), con sus secciones
-        for c in [activo] if activo else cals:
+        # Un bloque por calendario (o solo por los elegidos), con sus secciones
+        for c in elegidos or cals:
             grupos_cal = agrupar_por_seccion(
                 [t for t in lista if t.calendario_id == c.id], [s for s in secciones if s.calendario_id == c.id],
                 seccion_id, mostrar_vacias=not filtrando)
@@ -70,7 +72,7 @@ def tareas():
         grupos = [g for b in bloques for g in b["grupos"]]
 
     return render_template("tasks/tareas.html", grupos=grupos, bloques=bloques, vista=vista,
-                           activo=activo, calendarios=cals, secciones=secciones, estado=estado,
+                           activo=activo, elegidos=elegidos, calendarios=cals, secciones=secciones, estado=estado,
                            seccion_id=seccion_id, q=q, filtrando=filtrando,
                            # En «Por día» con varios calendarios, cada tarea indica el suyo
                            mostrar_calendario=vista == "dias" and not activo and len(cals) > 1)
@@ -92,6 +94,17 @@ def _calendario_para_formulario(form):
     if not ANIO_MIN <= anio <= ANIO_MAX:
         anio, mes = referencia.year, referencia.month
     return mes_calendario(tareas_srv, current_user, anio, mes, seleccionada)
+
+
+def _dia_de(tarea=None):
+    """Día por el que se ha llegado a una tarea desde el calendario: una tarea puede salir en varios,
+    así que el enlace dice cuál (?dia=2026-10-05, o ?fecha= al crearla). Si no, el suyo."""
+    texto = request.args.get("dia") or request.args.get("fecha") or ""
+    try:
+        return datetime.strptime(texto, "%Y-%m-%d").date()
+    except ValueError:
+        momento = tarea and (tarea.inicio or tarea.fecha_limite)
+        return momento.date() if momento else None
 
 
 def _formulario(editables):
@@ -145,8 +158,10 @@ def tarea_crear():
         _guardar(form)
         flash("Tarea creada.", "success")
         return redirect(url_siguiente(INICIO))
-    return render_template("tasks/tarea_form.html", form=form, titulo="Nueva tarea",
-                           cal=_calendario_para_formulario(form), volver=url_siguiente(INICIO))
+    volver = url_siguiente(INICIO)
+    return render_template("tasks/tarea_form.html", form=form, titulo="Nueva tarea", volver=volver,
+                           tramos=migas_tarea(None, "Nueva tarea", volver, _dia_de()),
+                           cal=_calendario_para_formulario(form))
 
 
 @tasks_bp.route("/tareas/<int:tarea_id>/editar/", methods=["GET", "POST"])
@@ -164,8 +179,10 @@ def tarea_editar(tarea_id):
         _guardar(form, tarea)
         flash("Tarea actualizada.", "success")
         return redirect(url_siguiente(INICIO))
-    return render_template("tasks/tarea_form.html", form=form, titulo="Editar tarea", tarea=tarea,
-                           cal=_calendario_para_formulario(form), volver=url_siguiente(INICIO))
+    volver = url_siguiente(INICIO)
+    return render_template("tasks/tarea_form.html", form=form, titulo="Editar tarea", tarea=tarea, volver=volver,
+                           tramos=migas_tarea(tarea, "Editar tarea", volver, _dia_de(tarea)),
+                           cal=_calendario_para_formulario(form))
 
 
 @tasks_bp.route("/tareas/<int:tarea_id>/borrar/", methods=["GET", "POST"])

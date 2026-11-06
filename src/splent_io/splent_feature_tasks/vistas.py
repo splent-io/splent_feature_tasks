@@ -5,10 +5,12 @@ import calendar
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
+from flask import url_for
 from splent_framework.db import db
 
 from splent_io.splent_feature_tasks.fechas import DIAS_CABECERA, MESES, hoy, nombre_dia
 from splent_io.splent_feature_tasks.models import Tarea
+from splent_io.splent_feature_tasks.services import sin_principales_repetidas
 
 
 def agrupar_por_seccion(tareas, secciones, seccion_id, mostrar_vacias=False):
@@ -133,3 +135,36 @@ def mes_calendario(servicio, user, anio, mes, seleccionada=None, calendario=None
     siguiente = date(anio + 1, 1, 1) if mes == 12 else date(anio, mes + 1, 1)
     return {"filas": filas, "dias": DIAS_CABECERA, "nombre_mes": MESES[mes].capitalize(), "anio": anio,
             "mes": mes, "anterior": anterior, "siguiente": siguiente, "hoy": referencia}
+
+
+def migas_tarea(tarea, titulo, volver, dia=None):
+    """Ruta de migas de una tarea (o de una nueva, con tarea=None), según de dónde se venga:
+    Tareas › calendario › sección › tarea, o Calendario › día › calendario (sección) › tarea."""
+    tramos = []
+    secciones = sin_principales_repetidas(tarea.secciones) if tarea else []
+    if volver.startswith("/calendario"):
+        calendario = url_for("calendar_view.calendario")
+        tramos.append(("Calendario", volver))
+        if dia:
+            tramos.append((nombre_dia(dia), url_for("calendar_view.calendario", anio=dia.year, mes=dia.month)))
+        if tarea:
+            nombres = ", ".join(s.nombre_completo for s in secciones)
+            texto = f"{tarea.calendario.nombre} ({nombres})" if nombres else tarea.calendario.nombre
+            tramos.append((texto, f"{calendario}?cal={tarea.calendario_id}"))
+    else:
+        lista = url_for("tasks.tareas")
+        tramos.append(("Tareas", volver))
+
+        def en_lista(seccion):
+            return f"{lista}?cal={seccion.calendario_id}&vista=secciones&estado=todas&seccion={seccion.id}"
+
+        if tarea:
+            tramos.append((tarea.calendario.nombre, f"{lista}?cal={tarea.calendario_id}&vista=secciones"))
+        if len(secciones) == 1:
+            if secciones[0].padre_id:
+                tramos.append((secciones[0].padre.nombre, en_lista(secciones[0].padre)))
+            tramos.append((secciones[0].nombre, en_lista(secciones[0])))
+        elif secciones:  # varias a la vez no son una jerarquía: van juntas en un tramo
+            tramos.append([(s.nombre_completo, en_lista(s)) for s in secciones])
+    tramos.append((tarea.titulo if tarea else titulo, None))
+    return tramos

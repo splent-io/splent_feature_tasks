@@ -16,6 +16,13 @@ def calendarios():
     return get_service_class(current_app, "CalendarioService")()
 
 
+def ids_de(user, calendario):
+    """Ids de «calendario»: uno, una lista de ellos o, si no se indica, todos los que ve el usuario."""
+    if not calendario:
+        return [c.id for c in calendarios().visibles(user)]
+    return [c.id for c in calendario] if isinstance(calendario, list) else [calendario.id]
+
+
 def en_arbol(secciones):
     """Ordena secciones como árbol: cada principal (en su orden) seguida de sus subsecciones."""
     principales = sorted((s for s in secciones if not s.padre_id), key=lambda s: (s.orden, s.nombre.lower()))
@@ -24,6 +31,15 @@ def en_arbol(secciones):
         arbol.append(p)
         arbol.extend(sorted((s for s in secciones if s.padre_id == p.id), key=lambda s: (s.orden, s.nombre.lower())))
     return arbol
+
+
+def sin_principales_repetidas(secciones):
+    """Las secciones de una tarea sin las principales que ya van en una subsección suya (con
+    «Uni › Teoría» sobra «Uni»), en el orden del árbol. Una tarea puede estar en una subsección
+    sin estar en su principal."""
+    con_sub = {s.padre_id for s in secciones if s.padre_id}
+    return sorted((s for s in secciones if s.id not in con_sub),
+                  key=lambda s: ((s.padre or s).orden, (s.padre or s).nombre.lower(), s.orden, s.nombre.lower()))
 
 
 def reordenar(objetos, ids):
@@ -41,8 +57,7 @@ class SeccionService(BaseService):
         super().__init__(SeccionRepository())
 
     def visibles(self, user, calendario=None):
-        ids = [calendario.id] if calendario else [c.id for c in calendarios().visibles(user)]
-        return en_arbol(self.repository.de_calendarios(ids))
+        return en_arbol(self.repository.de_calendarios(ids_de(user, calendario)))
 
     def editable_or_404(self, user, seccion_id):
         seccion = self.repository.get_by_id(seccion_id)
@@ -111,13 +126,21 @@ class SeccionService(BaseService):
         db.session.commit()
 
 
+class BuscadorTareasService:
+    """El buscador de la lista de tareas. Va aparte de TareaService para que una feature pueda
+    buscar de otra forma sin chocar con las que ya refinan ese servicio."""
+
+    def filtrar(self, consulta, texto, user, calendario=None):
+        """Deja en la consulta las tareas que contienen lo buscado en el título o la descripción."""
+        return consulta.filter(Tarea.titulo.ilike(f"%{texto}%") | Tarea.descripcion.ilike(f"%{texto}%"))
+
+
 class TareaService(BaseService):
     def __init__(self):
         super().__init__(TareaRepository())
 
     def consulta_visibles(self, user, calendario=None):
-        ids = [calendario.id] if calendario else [c.id for c in calendarios().visibles(user)]
-        return self.repository.consulta(ids)
+        return self.repository.consulta(ids_de(user, calendario))
 
     def editable_or_404(self, user, tarea_id):
         tarea = self.repository.get_by_id(tarea_id)
@@ -162,9 +185,7 @@ class TareaService(BaseService):
         editables = {c.id for c in calendarios().editables(user)}
         for t in tareas:
             t.editable = t.calendario_id in editables
-            secciones = en_arbol(t.secciones)
-            con_sub = {s.padre_id for s in secciones if s.padre_id}
-            t.chips = [s for s in secciones if s.id not in con_sub]
+            t.chips = sin_principales_repetidas(t.secciones)
         return tareas
 
     def guardar(self, tarea, user, datos, secciones, extra=None):
