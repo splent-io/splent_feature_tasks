@@ -1,5 +1,6 @@
 """Servicios de secciones y tareas contra la base de datos de pruebas."""
 
+from splent_framework.db import db
 from splent_io.splent_feature_auth.models import User
 from splent_io.splent_feature_calendars.models import Calendario
 from splent_io.splent_feature_tasks.models import Seccion, Tarea
@@ -40,3 +41,21 @@ def test_tareas_visibles_y_marcadas(cliente):
         mias = srv.marcar(ana, srv.consulta_visibles(ana).all())
         assert [t.titulo for t in mias] == ["Mía"]
         assert mias[0].editable and mias[0].chips == [teoria]  # «Uni › Teoría», sin «Uni» suelto
+
+
+def test_borrar_una_cuenta_no_se_lleva_las_tareas_de_calendarios_ajenos(cliente):
+    """Luis apunta una tarea en el calendario de Ana y borra su cuenta: sigue siendo de Ana."""
+    with cliente.application.app_context():
+        luis = User.query.filter_by(email="luis@example.com").first()
+        personal = Calendario.query.filter_by(nombre="Personal").first()
+        de_luis = Calendario.query.filter_by(nombre="De Luis").first()
+        apuntada = tarea(personal, "La apuntó Luis")
+        apuntada.user_id = luis.id
+        tarea(de_luis, "Suya")
+        db.session.commit()
+
+        db.session.execute(db.delete(User).where(User.id == luis.id))
+        db.session.commit()
+        db.session.expire_all()
+
+        assert [(t.titulo, t.user_id) for t in Tarea.query.all()] == [("La apuntó Luis", None)]

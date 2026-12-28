@@ -64,8 +64,13 @@ class Tarea(db.Model):
     __tablename__ = "tarea"
 
     id = db.Column(db.Integer, primary_key=True)
-    # Quien la creó; quién la ve o la edita depende de su calendario
-    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False)
+    # Quien la creó; quién la ve o la edita depende de su calendario. Si se borra su cuenta, la
+    # tarea sigue en el calendario (que puede ser de otra persona) y deja de tener autor.
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("user.id", ondelete="SET NULL", name="fk_tarea_user_id_user"),
+        nullable=True,
+    )
     calendario_id = db.Column(
         db.Integer, db.ForeignKey("calendario.id", ondelete="CASCADE"), nullable=False
     )
